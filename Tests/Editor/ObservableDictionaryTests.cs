@@ -459,5 +459,60 @@ namespace DGP.UnitySignals.Editor.Tests
             Assert.IsFalse(dict.ContainsKey("a"));
             Assert.AreEqual(1, dict.Count);
         }
+
+        [Test]
+        public void TestObservableDictionary_AsIReadOnlyObservableDictionary_ExposesAccess()
+        {
+            // Arrange
+            var dict = new ObservableDictionary<string, int>();
+            dict.Add("a", 1);
+            dict.Add("b", 2);
+
+            // Act
+            IReadOnlyObservableDictionary<string, int> readOnlyView = dict;
+
+            // Assert
+            Assert.AreEqual(2, readOnlyView.Count);
+            Assert.AreEqual(1, readOnlyView["a"]);
+            Assert.AreEqual(2, readOnlyView["b"]);
+        }
+
+        [Test]
+        public void TestObservableDictionary_AsIReadOnlyObservableDictionary_FiresItemAdded()
+        {
+            // Arrange
+            var dict = new ObservableDictionary<string, int>();
+            IReadOnlyObservableDictionary<string, int> readOnlyView = dict;
+            var addedItems = new List<(string key, int value)>();
+
+            readOnlyView.ItemAdded += (key, value) => addedItems.Add((key, value));
+
+            // Act
+            dict.Add("a", 1);
+            dict.Add("b", 2);
+
+            // Assert
+            Assert.AreEqual(2, addedItems.Count);
+            Assert.AreEqual(("a", 1), addedItems[0]);
+            Assert.AreEqual(("b", 2), addedItems[1]);
+        }
+
+        [Test]
+        public void TestObservableDictionary_AsIReadOnlyObservableDictionary_SupportsSignalCoupling()
+        {
+            // Arrange
+            var dict = new ObservableDictionary<string, int>();
+            IReadOnlyObservableDictionary<string, int> readOnlyView = dict;
+            var notificationCount = 0;
+
+            readOnlyView.AddObserver((IReadOnlyDictionary<string, int> _) => notificationCount++);
+
+            // Act
+            dict.Add("a", 1);
+            dict.Add("b", 2);
+
+            // Assert
+            Assert.AreEqual(2, notificationCount);
+        }
     }
 }

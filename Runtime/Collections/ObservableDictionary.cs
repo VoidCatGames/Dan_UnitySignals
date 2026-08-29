@@ -15,7 +15,7 @@ namespace DGP.UnitySignals.Collections
     /// </remarks>
     /// <typeparam name="TKey">The type of keys in the dictionary</typeparam>
     /// <typeparam name="TValue">The type of values in the dictionary</typeparam>
-    public class ObservableDictionary<TKey, TValue> : SignalBase<IReadOnlyDictionary<TKey, TValue>>, IDictionary<TKey, TValue>, INotifyCollectionChanged, IReadOnlyDictionary<TKey, TValue>
+    public class ObservableDictionary<TKey, TValue> : SignalBase<IReadOnlyDictionary<TKey, TValue>>, IDictionary<TKey, TValue>, INotifyCollectionChanged, IReadOnlyDictionary<TKey, TValue>, IReadOnlyObservableDictionary<TKey, TValue>
     {
         /// <summary>
         /// Raised when the collection changes in any way (add, remove, replace, clear).
