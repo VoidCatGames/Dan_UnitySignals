@@ -552,15 +552,70 @@ namespace DGP.UnitySignals.Editor.Tests
             // Arrange
             var list = new ObservableList<int>();
             list.AddRange(new[] { 1, 2, 3 });
-            
+
             var sumSignal = new ComputedSignal<int>(() => list.Value.Sum());
             Assert.AreEqual(6, sumSignal.Value);
-            
+
             // Act
             list.ReplaceAll(new[] { 10, 20 });
-            
+
             // Assert
             Assert.AreEqual(30, sumSignal.Value, "Computed signal should recalculate after ReplaceAll");
+        }
+
+        [Test]
+        public void TestObservableList_AsIReadOnlyObservableList_ExposesListAccess()
+        {
+            // Arrange
+            var list = new ObservableList<int>();
+            list.Add(1);
+            list.Add(2);
+
+            // Act
+            IReadOnlyObservableList<int> readOnlyView = list;
+
+            // Assert
+            Assert.AreEqual(2, readOnlyView.Count);
+            Assert.AreEqual(1, readOnlyView[0]);
+            Assert.AreEqual(2, readOnlyView[1]);
+        }
+
+        [Test]
+        public void TestObservableList_AsIReadOnlyObservableList_FiresItemAdded()
+        {
+            // Arrange
+            var list = new ObservableList<string>();
+            IReadOnlyObservableList<string> readOnlyView = list;
+            var addedItems = new List<(string item, int index)>();
+
+            readOnlyView.ItemAdded += (item, index) => addedItems.Add((item, index));
+
+            // Act
+            list.Add("first");
+            list.Add("second");
+
+            // Assert
+            Assert.AreEqual(2, addedItems.Count);
+            Assert.AreEqual(("first", 0), addedItems[0]);
+            Assert.AreEqual(("second", 1), addedItems[1]);
+        }
+
+        [Test]
+        public void TestObservableList_AsIReadOnlyObservableList_SupportsSignalCoupling()
+        {
+            // Arrange
+            var list = new ObservableList<int>();
+            IReadOnlyObservableList<int> readOnlyView = list;
+            var notificationCount = 0;
+
+            readOnlyView.AddObserver((IReadOnlyList<int> _) => notificationCount++);
+
+            // Act
+            list.Add(1);
+            list.Add(2);
+
+            // Assert
+            Assert.AreEqual(2, notificationCount);
         }
     }
 }

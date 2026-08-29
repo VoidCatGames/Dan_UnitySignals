@@ -15,7 +15,7 @@ namespace DGP.UnitySignals.Collections
     /// subscribe to the collection-specific events: ItemAdded, ItemRemoved, ItemReplaced, or Cleared.
     /// </remarks>
     /// <typeparam name="TValueType">The type of elements in the list</typeparam>
-    public class ObservableList<TValueType> : SignalBase<IReadOnlyList<TValueType>>, IList<TValueType>, INotifyCollectionChanged, IReadOnlyList<TValueType>
+    public class ObservableList<TValueType> : SignalBase<IReadOnlyList<TValueType>>, IList<TValueType>, INotifyCollectionChanged, IReadOnlyList<TValueType>, IReadOnlyObservableList<TValueType>
     {
         /// <summary>
         /// Raised when the collection changes in any way (add, remove, replace, clear).
