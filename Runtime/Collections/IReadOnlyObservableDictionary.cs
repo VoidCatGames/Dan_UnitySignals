@@ -1,17 +1,19 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 
 namespace DGP.UnitySignals.Collections
 {
     /// <summary>
     /// Read-only view of an ObservableDictionary — key/value access, the generic IEmitSignals
-    /// coupling API, and the granular ItemAdded/ItemRemoved/ItemReplaced/Cleared events, with none
-    /// of IDictionary's mutators (Add, Remove, Clear, the indexer setter) reachable through this
+    /// coupling API, INotifyCollectionChanged (itself a read-only observation contract, no
+    /// mutators), and the granular ItemAdded/ItemRemoved/ItemReplaced/Cleared events, with none of
+    /// IDictionary's mutators (Add, Remove, Clear, the indexer setter) reachable through this
     /// interface.
     /// </summary>
     /// <typeparam name="TKey">The type of keys in the dictionary</typeparam>
     /// <typeparam name="TValue">The type of values in the dictionary</typeparam>
-    public interface IReadOnlyObservableDictionary<TKey, TValue> : IReadOnlyDictionary<TKey, TValue>, IEmitSignals<IReadOnlyDictionary<TKey, TValue>>
+    public interface IReadOnlyObservableDictionary<TKey, TValue> : IReadOnlyDictionary<TKey, TValue>, IEmitSignals<IReadOnlyDictionary<TKey, TValue>>, INotifyCollectionChanged
     {
         /// <summary>
         /// Raised when a key-value pair is added to the dictionary.

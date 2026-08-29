@@ -514,5 +514,23 @@ namespace DGP.UnitySignals.Editor.Tests
             // Assert
             Assert.AreEqual(2, notificationCount);
         }
+
+        [Test]
+        public void TestObservableDictionary_AsIReadOnlyObservableDictionary_FiresCollectionChanged()
+        {
+            // Arrange
+            var dict = new ObservableDictionary<string, int>();
+            IReadOnlyObservableDictionary<string, int> readOnlyView = dict;
+            var changedCount = 0;
+
+            readOnlyView.CollectionChanged += (sender, e) => changedCount++;
+
+            // Act
+            dict.Add("a", 1);
+            dict.Clear();
+
+            // Assert
+            Assert.AreEqual(2, changedCount);
+        }
     }
 }

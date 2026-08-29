@@ -617,5 +617,23 @@ namespace DGP.UnitySignals.Editor.Tests
             // Assert
             Assert.AreEqual(2, notificationCount);
         }
+
+        [Test]
+        public void TestObservableList_AsIReadOnlyObservableList_FiresCollectionChanged()
+        {
+            // Arrange
+            var list = new ObservableList<int>();
+            IReadOnlyObservableList<int> readOnlyView = list;
+            var changedCount = 0;
+
+            readOnlyView.CollectionChanged += (sender, e) => changedCount++;
+
+            // Act
+            list.Add(1);
+            list.Clear();
+
+            // Assert
+            Assert.AreEqual(2, changedCount);
+        }
     }
 }
