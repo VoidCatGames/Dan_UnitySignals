@@ -66,57 +66,37 @@ namespace DGP.UnitySignals.Collections
 
         private void OnCollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
         {
-            // Capture the current state as both old and new value
-            // (they're the same reference since we mutated in place)
+            RaiseOrDefer(() => RaiseCollectionEvents(e));
+
+            // Both parameters are the same reference: the list was mutated in place.
             var currentState = (IReadOnlyList<TValueType>)this;
-            
-            // Handle add operations
-            if (e.Action == NotifyCollectionChangedAction.Add && e.NewItems != null)
-            {
-                for (int i = 0; i < e.NewItems.Count; i++)
-                {
-                    var item = (TValueType)e.NewItems[i];
-                    var index = e.NewStartingIndex + i;
-                    ItemAdded?.Invoke(item, index);
+            NotifyObservers(currentState, currentState);
+        }
+
+        private void RaiseCollectionEvents(NotifyCollectionChangedEventArgs e)
+        {
+            if (e.Action == NotifyCollectionChangedAction.Add && e.NewItems != null) {
+                for (int i = 0; i < e.NewItems.Count; i++) {
+                    ItemAdded?.Invoke((TValueType)e.NewItems[i], e.NewStartingIndex + i);
                 }
             }
-            
-            // Handle remove operations
-            if (e.Action == NotifyCollectionChangedAction.Remove && e.OldItems != null)
-            {
-                for (int i = 0; i < e.OldItems.Count; i++)
-                {
-                    var item = (TValueType)e.OldItems[i];
-                    var index = e.OldStartingIndex + i;
-                    ItemRemoved?.Invoke(item, index);
+
+            if (e.Action == NotifyCollectionChangedAction.Remove && e.OldItems != null) {
+                for (int i = 0; i < e.OldItems.Count; i++) {
+                    ItemRemoved?.Invoke((TValueType)e.OldItems[i], e.OldStartingIndex + i);
                 }
             }
-            
-            // Handle replace operations
-            if (e.Action == NotifyCollectionChangedAction.Replace)
-            {
-                if (e.OldItems != null && e.NewItems != null)
-                {
-                    for (int i = 0; i < e.OldItems.Count; i++)
-                    {
-                        var oldItem = (TValueType)e.OldItems[i];
-                        var newItem = (TValueType)e.NewItems[i];
-                        var index = e.OldStartingIndex + i;
-                        ItemReplaced?.Invoke(oldItem, newItem, index);
-                    }
+
+            if (e.Action == NotifyCollectionChangedAction.Replace && e.OldItems != null && e.NewItems != null) {
+                for (int i = 0; i < e.OldItems.Count; i++) {
+                    ItemReplaced?.Invoke((TValueType)e.OldItems[i], (TValueType)e.NewItems[i], e.OldStartingIndex + i);
                 }
             }
-            
-            // Handle reset (Clear)
+
             if (e.Action == NotifyCollectionChangedAction.Reset)
                 Cleared?.Invoke();
-            
-            // Notify standard collection changed subscribers
+
             CollectionChanged?.Invoke(this, e);
-            
-            // Notify signal observers
-            // Note: Both parameters are the same reference (current state after mutation)
-            NotifyObservers(currentState, currentState);
         }
 
         /// <summary>
@@ -147,15 +127,22 @@ namespace DGP.UnitySignals.Collections
         {
             if (items == null)
                 throw new ArgumentNullException(nameof(items));
-    
-            foreach (var item in items)
-                _collection.Add(item);
+
+            using (SignalTransaction.Begin()) {
+                foreach (var item in items) {
+                    _collection.Add(item);
+                }
+            }
         }
+
         public void ReplaceAll(IEnumerable<TValueType> newItems)
         {
-            Clear();
-            AddRange(newItems);
+            using (SignalTransaction.Begin()) {
+                Clear();
+                AddRange(newItems);
+            }
         }
+
         public void Clear() => _collection.Clear();
         public bool Contains(TValueType item) => _collection.Contains(item);
         public void CopyTo(TValueType[] array, int arrayIndex) => _collection.CopyTo(array, arrayIndex);

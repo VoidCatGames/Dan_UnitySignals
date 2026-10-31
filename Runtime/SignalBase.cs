@@ -1,15 +1,20 @@
 using System;
+using System.Collections.Generic;
 using DGP.UnitySignals.Observers;
 
 namespace DGP.UnitySignals
 {
-    public abstract class SignalBase<TValueType> : IEmitSignals<TValueType>, IDisposable
+    public abstract class SignalBase<TValueType> : IEmitSignals<TValueType>, IDeferredSignal, IDisposable
     {
         public event IEmitSignals.SignalChangedDelegate SignalChanged;
         public event IEmitSignals.SignalDirtiedDelegate SignalDirtied;
         public event IEmitSignals<TValueType>.SignalChangedHandler SignalValueChanged;
         
         private readonly ObserverManager<TValueType> _observerManager = new();
+
+        private bool _hasPendingNotification;
+        private TValueType _pendingOldValue;
+        private List<Action> _pendingEvents;
         
         public event IEmitSignals.SignalDiedDelegate SignalDied;
         public bool IsDead { get; private set; }
@@ -65,16 +70,81 @@ namespace DGP.UnitySignals
         
         protected void SignalAsDirty() => SignalDirtied?.Invoke(this);
 
-        /// <summary>
-        /// Notifies all observers that the signal's value has changed
-        /// </summary>
+        protected virtual bool ValuesEqual(TValueType a, TValueType b) => EqualityComparer<TValueType>.Default.Equals(a, b);
+
         protected void NotifyObservers(TValueType oldValue, TValueType newValue)
         {
             SignalAsDirty();
+
+            if (SignalTransaction.IsActive) {
+                MarkNotificationPending(oldValue);
+                return;
+            }
+
+            DeliverNotification(oldValue, newValue);
+        }
+
+        protected void RaiseOrDefer(Action raiseEvents)
+        {
+            if (!SignalTransaction.IsActive) {
+                raiseEvents();
+                return;
+            }
+
+            MarkNotificationPending(GetValue());
+            (_pendingEvents ??= new List<Action>()).Add(raiseEvents);
+        }
+
+        private void MarkNotificationPending(TValueType oldValue)
+        {
+            if (_hasPendingNotification)
+                return;
+
+            _hasPendingNotification = true;
+            _pendingOldValue = oldValue;
+            SignalTransaction.Enqueue(this);
+        }
+
+        private void DeliverNotification(TValueType oldValue, TValueType newValue)
+        {
             SignalChanged?.Invoke(this);
             SignalValueChanged?.Invoke(this, oldValue, newValue);
-            
+
             _observerManager.NotifyObservers(this, oldValue, newValue);
+        }
+
+        void IDeferredSignal.DeliverPendingNotification()
+        {
+            var oldValue = _pendingOldValue;
+            var pendingEvents = _pendingEvents;
+
+            ClearPendingNotification();
+
+            if (IsDead)
+                return;
+
+            if (pendingEvents != null) {
+                foreach (var raiseEvents in pendingEvents) {
+                    raiseEvents();
+                }
+            }
+
+            var newValue = GetValue();
+
+            // Collections pass themselves as both old and new value, so equality alone would swallow their changes.
+            if (pendingEvents == null && ValuesEqual(oldValue, newValue))
+                return;
+
+            DeliverNotification(oldValue, newValue);
+        }
+
+        void IDeferredSignal.DiscardPendingNotification() => ClearPendingNotification();
+
+        private void ClearPendingNotification()
+        {
+            _hasPendingNotification = false;
+            _pendingOldValue = default;
+            _pendingEvents = null;
         }
         
         public void ClearObservers() => _observerManager.ClearObservers();

@@ -541,8 +541,8 @@ namespace DGP.UnitySignals.Editor.Tests
             // Act
             list.ReplaceAll(new[] { 10, 20, 30 });
             
-            // Assert - Clear fires 1 notification, then Add fires 3 more
-            Assert.AreEqual(4, notificationCount, "Should notify for clear + each add");
+            // Assert
+            Assert.AreEqual(1, notificationCount, "ReplaceAll should notify signal observers once");
             Assert.AreEqual(3, list.Count);
         }
 
