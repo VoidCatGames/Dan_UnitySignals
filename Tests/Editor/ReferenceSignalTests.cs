@@ -316,30 +316,6 @@ namespace DGP.UnitySignals.Editor.Tests
             Assert.AreEqual(1, invoked);
         }
         
-        [Test]
-        public void TestReferenceSignalSetValueSilently_SameReference_ReturnsFalse()
-        {
-            var obj = new TestClass { Value = 10 };
-            var signal = new ReferenceSignal<ITestInterface>(obj);
-    
-            bool changed = signal.SetValueSilently(obj); // Same reference
-    
-            Assert.IsFalse(changed);
-        }
-
-        [Test]
-        public void TestReferenceSignalSetValueSilently_DifferentReference_ReturnsTrue()
-        {
-            var obj1 = new TestClass { Value = 10 };
-            var obj2 = new TestClass { Value = 20 };
-            var signal = new ReferenceSignal<ITestInterface>(obj1);
-    
-            bool changed = signal.SetValueSilently(obj2); // Different reference
-    
-            Assert.IsTrue(changed);
-        }
-        
-
         private class TestReferenceObserver : ISignalObserver<ITestInterface>
         {
             public int Invoked = 0;

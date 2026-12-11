@@ -67,30 +67,24 @@ Debug.Log(healthPercentage.Value); // 0.5
 
 ## Transactions
 
-Transactions allow you to update multiple signals at once while deferring notifications until all updates are complete. This is useful for maintaining consistency when multiple related signals need to change together.
-
-### Basic Transaction Usage
+A transaction holds back change notifications while you update several signals, then delivers them once when the scope ends. Every signal change inside the scope counts, whether it comes from your code, a method you call, or a collection mutation.
 
 ```csharp
-var position = new Vector3ValueSignal(Vector3.zero);
-var rotation = new FloatValueSignal(0f);
-var scale = new Vector3ValueSignal(Vector3.one);
-
-// All three signals update, but observers only notified once at the end
-using (var transaction = new SignalTransaction())
+using (SignalTransaction.Begin())
 {
-    transaction.Set(position, new Vector3(10, 0, 5))
-               .Set(rotation, 45f)
-               .Set(scale, Vector3.one * 2);
-} // Auto-commits on dispose
+    position.Value = new Vector3(10, 0, 5);
+    rotation.Value = 45f;
+    inventory.Add(sword);
+} // Observers are notified here
 ```
 
 ### How Transactions Work
 
-1. **Silent Updates**: Values change immediately but notifications are deferred
-2. **Read Current Values**: You can read updated values during the transaction
-3. **Single Notification**: Observers are notified once when the transaction commits
-4. **Original Old Values**: Observers receive the value from before the transaction started
+1. **Values change immediately**: reading a signal inside the scope returns its new value, and computed signals recalculate on read.
+2. **Notifications are deferred**: each changed signal notifies its observers once when the outermost scope ends, in the order the signals were first changed.
+3. **Original old values**: observers receive the value from before the transaction and the final value.
+4. **No-op changes are skipped**: a signal that ends where it started (100 → 50 → 100) does not notify.
+5. **Collection events replay**: `ItemAdded`, `ItemRemoved`, `ItemReplaced`, `Cleared` and `CollectionChanged` are replayed in their original order, followed by one signal notification.
 
 ```csharp
 var score = new IntegerValueSignal(0);
@@ -99,33 +93,26 @@ score.AddObserver((sender, oldValue, newValue) => {
     Debug.Log($"Score: {oldValue} -> {newValue}");
 });
 
-using (var transaction = new SignalTransaction())
+using (SignalTransaction.Begin())
 {
-    transaction.Set(score, 10);
-    transaction.Set(score, 20);
-    transaction.Set(score, 30);
-    
-    // Can read current value during transaction
+    score.Value = 10;
+    score.Value = 20;
+    score.Value = 30;
+
     Debug.Log(score.Value); // Prints: 30
 }
-// Output: "Score: 0 -> 30" (only one notification, from original to final)
+// Output: "Score: 0 -> 30"
 ```
 
-### Explicit Commit
+### Nesting, Cascades and Errors
 
-```csharp
-var transaction = new SignalTransaction();
-transaction.Set(signal1, value1);
-transaction.Set(signal2, value2);
-transaction.Commit(); // Explicit commit
-transaction.Dispose(); // Safe to dispose after commit
-```
+- **Nested scopes merge**: an inner `Begin()` does nothing extra; everything is delivered when the outermost scope ends.
+- **Cascades are queued**: if an observer changes another signal during delivery, that change is delivered after the current wave finishes rather than interrupting it. Delivery gives up with an `InvalidOperationException` after `SignalTransaction.MaxDeliveryWaves` waves, which usually means observers are changing each other in a cycle.
+- **Throwing observers don't block others**: every pending notification is still delivered, then the exception is rethrown (an `AggregateException` if several observers threw).
+- **No rollback**: if the scope exits with an exception, the values stay changed and notifications are still delivered.
+- **Disposed signals are skipped**: a signal disposed before the scope ends does not notify.
 
-### Transaction Benefits
-
-- **Consistency**: Ensure multiple related signals update atomically
-- **Performance**: Reduce notification overhead for batch updates
-- **Computed Signal Efficiency**: Computed signals only recalculate once per transaction instead of per dependency change
+`ObservableList.AddRange` and `ReplaceAll` run inside their own transaction, so signal observers are notified once per call.
 
 ### Transaction with Computed Signals
 
@@ -133,21 +120,17 @@ transaction.Dispose(); // Safe to dispose after commit
 var firstName = new StringValueSignal("John");
 var lastName = new StringValueSignal("Doe");
 
-var fullName = new ComputedSignal<string>(() => 
+var fullName = new ComputedSignal<string>(() =>
     $"{firstName.Value} {lastName.Value}"
 );
 
 fullName.AddObserver((name) => Debug.Log($"Full name: {name}"));
 
-// Without transaction: two notifications
-firstName.Value = "Jane"; // Triggers: "Full name: Jane Doe"
-lastName.Value = "Smith";  // Triggers: "Full name: Jane Smith"
-
-// With transaction: one notification
-using (var transaction = new SignalTransaction())
+using (SignalTransaction.Begin())
 {
-    transaction.Set(firstName, "Bob")
-               .Set(lastName, "Johnson");
+    firstName.Value = "Bob";
+    Debug.Log(fullName.Value); // "Bob Doe"
+    lastName.Value = "Johnson";
 } // Triggers once: "Full name: Bob Johnson"
 ```
 

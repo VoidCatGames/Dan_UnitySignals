@@ -1,11 +1,9 @@
 namespace DGP.UnitySignals.Signals
 {
-    public class ReferenceSignal<TObjectType> : SignalBase<TObjectType>, ISettableSignal<TObjectType>, ITransactableSignal<TObjectType>
+    public class ReferenceSignal<TObjectType> : SignalBase<TObjectType>, ISettableSignal<TObjectType>
         where TObjectType : class
     {
         private TObjectType _value;
-        private TObjectType _pendingOldValue;
-        private bool _hasPendingNotification;
 
         public TObjectType Value
         {
@@ -19,7 +17,7 @@ namespace DGP.UnitySignals.Signals
         
         public virtual void SetValue(TObjectType value)
         {
-            if (ReferenceEquals(_value, value))
+            if (ValuesEqual(_value, value))
                 return;
             
             TObjectType oldValue = _value;
@@ -28,26 +26,6 @@ namespace DGP.UnitySignals.Signals
             NotifyObservers(oldValue, _value);
         }
 
-        public bool SetValueSilently(TObjectType newValue)
-        {
-            if (ReferenceEquals(_value, newValue))
-                return false;
-
-            if (!_hasPendingNotification)
-                _pendingOldValue = _value;
-
-            _value = newValue;
-            _hasPendingNotification = true;
-            return true;
-        }
-
-        public void FlushNotifications()
-        {
-            if (!_hasPendingNotification)
-                return;
-
-            NotifyObservers(_pendingOldValue, _value);
-            _hasPendingNotification = false;
-        }
+        protected override bool ValuesEqual(TObjectType a, TObjectType b) => ReferenceEquals(a, b);
     }
 }

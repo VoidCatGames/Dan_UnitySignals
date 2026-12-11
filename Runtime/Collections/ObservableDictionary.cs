@@ -15,7 +15,7 @@ namespace DGP.UnitySignals.Collections
     /// </remarks>
     /// <typeparam name="TKey">The type of keys in the dictionary</typeparam>
     /// <typeparam name="TValue">The type of values in the dictionary</typeparam>
-    public class ObservableDictionary<TKey, TValue> : SignalBase<IReadOnlyDictionary<TKey, TValue>>, IDictionary<TKey, TValue>, INotifyCollectionChanged, IReadOnlyDictionary<TKey, TValue>
+    public class ObservableDictionary<TKey, TValue> : SignalBase<IReadOnlyDictionary<TKey, TValue>>, IDictionary<TKey, TValue>, INotifyCollectionChanged, IReadOnlyDictionary<TKey, TValue>, IReadOnlyObservableDictionary<TKey, TValue>
     {
         /// <summary>
         /// Raised when the collection changes in any way (add, remove, replace, clear).
@@ -96,15 +96,19 @@ namespace DGP.UnitySignals.Collections
                     _dictionary[key] = value;
                     var pair = new KeyValuePair<TKey, TValue>(key, value);
                     var oldPair = new KeyValuePair<TKey, TValue>(key, oldValue);
-                    ItemReplaced?.Invoke(key, oldValue, value);
-                    CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Replace, pair, oldPair));
+                    RaiseOrDefer(() => {
+                        ItemReplaced?.Invoke(key, oldValue, value);
+                        CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Replace, pair, oldPair));
+                    });
                 }
                 else
                 {
                     _dictionary[key] = value;
                     var pair = new KeyValuePair<TKey, TValue>(key, value);
-                    ItemAdded?.Invoke(key, value);
-                    CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Add, pair));
+                    RaiseOrDefer(() => {
+                        ItemAdded?.Invoke(key, value);
+                        CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Add, pair));
+                    });
                 }
 
                 NotifyObservers((IReadOnlyDictionary<TKey, TValue>)this, (IReadOnlyDictionary<TKey, TValue>)this);
@@ -123,8 +127,10 @@ namespace DGP.UnitySignals.Collections
         {
             _dictionary.Add(key, value);
             var pair = new KeyValuePair<TKey, TValue>(key, value);
-            ItemAdded?.Invoke(key, value);
-            CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Add, pair));
+            RaiseOrDefer(() => {
+                ItemAdded?.Invoke(key, value);
+                CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Add, pair));
+            });
             NotifyObservers((IReadOnlyDictionary<TKey, TValue>)this, (IReadOnlyDictionary<TKey, TValue>)this);
         }
 
@@ -135,8 +141,10 @@ namespace DGP.UnitySignals.Collections
 
             _dictionary.Remove(key);
             var pair = new KeyValuePair<TKey, TValue>(key, value);
-            ItemRemoved?.Invoke(key, value);
-            CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Remove, pair));
+            RaiseOrDefer(() => {
+                ItemRemoved?.Invoke(key, value);
+                CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Remove, pair));
+            });
             NotifyObservers((IReadOnlyDictionary<TKey, TValue>)this, (IReadOnlyDictionary<TKey, TValue>)this);
             return true;
         }
@@ -144,8 +152,10 @@ namespace DGP.UnitySignals.Collections
         public void Clear()
         {
             _dictionary.Clear();
-            Cleared?.Invoke();
-            CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
+            RaiseOrDefer(() => {
+                Cleared?.Invoke();
+                CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
+            });
             NotifyObservers((IReadOnlyDictionary<TKey, TValue>)this, (IReadOnlyDictionary<TKey, TValue>)this);
         }
 
